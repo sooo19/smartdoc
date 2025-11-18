@@ -18,11 +18,18 @@ class AIService:
     
     def __init__(self):
         """초기화: OpenAI LLM 설정"""
-        self.llm = ChatOpenAI(
-            model="gpt-4",
-            temperature=0.3,  # 일관성 있는 답변을 위해 낮은 temperature
-            openai_api_key=settings.openai_api_key
-        )
+        self.llm = None
+        
+        # API 키가 있을 때만 초기화
+        if settings.openai_api_key and settings.openai_api_key != "your_openai_api_key_here":
+            try:
+                self.llm = ChatOpenAI(
+                    model="gpt-4",
+                    temperature=0.3,  # 일관성 있는 답변을 위해 낮은 temperature
+                    openai_api_key=settings.openai_api_key
+                )
+            except Exception as e:
+                print(f"⚠️  ChatOpenAI 초기화 실패 (API 키 확인 필요): {e}")
         
         # 시스템 프롬프트
         self.system_prompt = """당신은 SmartDoc의 AI 어시스턴트입니다.
@@ -52,6 +59,14 @@ class AIService:
         Returns:
             답변 및 참고 문서 정보
         """
+        # API 키 확인
+        if not self.llm:
+            return {
+                "answer": "⚠️ OpenAI API 키가 설정되지 않았습니다.\n\n.env 파일에 OPENAI_API_KEY를 설정해주세요.\n\nAPI 키는 https://platform.openai.com/api-keys 에서 발급받을 수 있습니다.",
+                "sources": [],
+                "success": False
+            }
+        
         try:
             # 1. 관련 문서 검색
             relevant_docs = document_processor.search_similar_documents(

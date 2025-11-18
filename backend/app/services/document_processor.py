@@ -28,21 +28,29 @@ class DocumentProcessor:
     
     def __init__(self):
         """초기화: 임베딩 및 벡터 스토어 설정"""
-        self.embeddings = OpenAIEmbeddings(
-            openai_api_key=settings.openai_api_key
-        )
-        
         self.text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=settings.chunk_size,
             chunk_overlap=settings.chunk_overlap,
             length_function=len,
         )
         
-        self.vector_store = Chroma(
-            collection_name="smartdoc_documents",
-            embedding_function=self.embeddings,
-            persist_directory=settings.chroma_db_dir
-        )
+        # API 키가 있을 때만 초기화
+        self.embeddings = None
+        self.vector_store = None
+        
+        if settings.openai_api_key and settings.openai_api_key != "your_openai_api_key_here":
+            try:
+                self.embeddings = OpenAIEmbeddings(
+                    openai_api_key=settings.openai_api_key
+                )
+                
+                self.vector_store = Chroma(
+                    collection_name="smartdoc_documents",
+                    embedding_function=self.embeddings,
+                    persist_directory=settings.chroma_db_dir
+                )
+            except Exception as e:
+                print(f"⚠️  OpenAI 초기화 실패 (API 키 확인 필요): {e}")
     
     def save_uploaded_file(self, file_content: bytes, original_filename: str) -> Dict[str, str]:
         """
@@ -123,6 +131,10 @@ class DocumentProcessor:
         Returns:
             처리된 문서 정보
         """
+        # API 키 확인
+        if not self.vector_store:
+            raise Exception("OpenAI API 키가 설정되지 않았습니다. .env 파일에 OPENAI_API_KEY를 설정해주세요.")
+        
         db = SessionLocal()
         
         try:
@@ -201,6 +213,10 @@ class DocumentProcessor:
         Returns:
             유사한 문서 청크 목록
         """
+        # API 키 확인
+        if not self.vector_store:
+            raise Exception("OpenAI API 키가 설정되지 않았습니다.")
+        
         if k is None:
             k = settings.retrieval_k
         
